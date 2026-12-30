@@ -1,54 +1,38 @@
 # HyperChart
 
-An open-source, 100% local native Android financial charting client (Kotlin + Jetpack Compose) — built as a free, account-free open-source rewrite inspired by TradingView.
+An open-source, account-free native Android charting app (Kotlin + Jetpack Compose), built as a rewrite inspired by TradingView.
 
-> **Source-Only Notice & Disclaimer:** No prebuilt APKs or binaries are provided in this repository. Build the app locally from source for personal/educational use. HyperChart is an independent open-source project and is not affiliated with, endorsed by, or sponsored by TradingView.
+> **Source only:** No APKs or binaries are provided. Build it yourself for personal and educational use. This project is not affiliated with or endorsed by TradingView.
 
 ## Features
 
-- **Multi-Asset Live Charts:** Candlesticks, Hollow Candles, Heikin Ashi, OHLC Bars, Line, and Area across `1m`–`1M` timeframes (Stocks, ETFs, Funds, Indices, Crypto, Forex, Futures).
-- **Technical Indicators & Technicals Gauge:** 14 built-in overlays/oscillators (`SMA`, `EMA`, `WMA`, `VWAP`, `Bollinger Bands`, `Supertrend`, `Parabolic SAR`, `Ichimoku`, `RSI`, `MACD`, `Stochastic`, `ATR`, `CCI`, `OBV`) plus multi-indicator Buy/Sell consensus and Pivot Points.
-- **PineLite Scripting:** Built-in Pine Script v5 subset interpreter and syntax-highlighted editor.
-- **Interactive Drawings & Layouts:** Trendlines, Rays, Fibonacci Retracements, Rectangles, Risk/Reward boxes, Bar Replay, Symbol Compare, and local layout persistence.
-- **Zero Accounts:** All watchlists, drawings, notes, and scripts are stored locally on-device via Room SQLite.
+- Live charts: candles, hollow candles, Heikin Ashi, bars, line, area (`1m` to `1M`)
+- 14 indicators, Buy/Sell technicals gauge, pivot points
+- PineLite scripting (Pine Script v5 subset) with editor
+- Drawing tools, bar replay, symbol compare, saved layouts
+- Watchlists, news, ISIN/CUSIP search
+- 100% local storage, no login
 
-## Build & Installation (From Source)
+## Installation
 
-### Prerequisites
-
-- **JDK 17**
-- **Android SDK** (`API 35` / Android 15 platform & build-tools)
-- An Android device (Android 8.0+ / `minSdk 26`) with USB Debugging enabled, or an Android Emulator
-
-### 1. Clone the repository
+**Requirements:** JDK 17, Android SDK (API 35), Android 8.0+ device or emulator.
 
 ```bash
 git clone https://github.com/jqvxz/hyperchart.git
 cd hyperchart
 ```
 
-### 2. Configure Android SDK path
-
-Set `ANDROID_HOME` in your environment, or create a `local.properties` file in the project root:
+Create `local.properties` with your SDK path (or set `ANDROID_HOME`):
 
 ```properties
-sdk.dir=/path/to/your/Android/Sdk
+sdk.dir=/path/to/Android/Sdk
 ```
 
-### 3. Build the optimized release APK locally
+Build and install:
 
 ```bash
-# macOS / Linux
-./gradlew assembleRelease
-
-# Windows (PowerShell)
-.\gradlew.bat assembleRelease
-```
-
-### 4. Install onto your connected device
-
-```bash
+./gradlew assembleRelease        # Windows: .\gradlew.bat assembleRelease
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Alternatively, open the folder directly in **Android Studio** and click **Run**.
+Or open the project in Android Studio and click **Run**.
