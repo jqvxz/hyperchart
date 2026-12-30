@@ -1,0 +1,30 @@
+# Built binaries & packaged APKs (never distribute prebuilt APKs)
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Gradle & Kotlin build outputs
+.gradle/
+.kotlin/
+build/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local SDK & IDE files
+local.properties
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Keystores
+*.jks
+*.keystore
+
+# Local workspace scratch notes
+prompt.md
+refine.md
