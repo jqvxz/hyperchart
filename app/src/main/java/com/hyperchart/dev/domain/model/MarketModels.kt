@@ -50,6 +50,56 @@ enum class PriceScaleMode(val label: String) {
     PERCENT("%")
 }
 
+@Serializable
+enum class DisplayCurrency(
+    val code: String,
+    val symbol: String,
+    val displayName: String
+) {
+    NATIVE("AUTO", "", "Native"),
+    USD("USD", "$", "US Dollar"),
+    EUR("EUR", "€", "Euro"),
+    GBP("GBP", "£", "British Pound"),
+    CHF("CHF", "CHF ", "Swiss Franc"),
+    JPY("JPY", "¥", "Japanese Yen"),
+    CAD("CAD", "C$", "Canadian Dollar"),
+    AUD("AUD", "A$", "Australian Dollar")
+}
+
+object CurrencyConverter {
+    /** Units of currency per 1 USD (fallback rates updated live on startup). */
+    val defaultUsdRates: Map<String, Double> = mapOf(
+        "USD" to 1.0,
+        "EUR" to 0.92,
+        "GBP" to 0.79,
+        "CHF" to 0.88,
+        "JPY" to 154.0,
+        "CAD" to 1.39,
+        "AUD" to 1.53
+    )
+
+    fun multiplier(
+        fromCurrency: String,
+        assetClass: AssetClass,
+        target: DisplayCurrency,
+        usdRates: Map<String, Double>
+    ): Double {
+        if (target == DisplayCurrency.NATIVE) return 1.0
+        if (assetClass == AssetClass.INDICES || assetClass == AssetClass.FOREX) return 1.0
+        val src = fromCurrency.uppercase().ifBlank { "USD" }
+        if (src == target.code) return 1.0
+        val srcPerUsd = usdRates[src] ?: defaultUsdRates[src] ?: 1.0
+        val dstPerUsd = usdRates[target.code] ?: defaultUsdRates[target.code] ?: 1.0
+        return dstPerUsd / srcPerUsd.coerceAtLeast(1e-6)
+    }
+
+    fun prefixFor(target: DisplayCurrency, assetClass: AssetClass): String {
+        if (target == DisplayCurrency.NATIVE) return ""
+        if (assetClass == AssetClass.INDICES || assetClass == AssetClass.FOREX) return ""
+        return target.symbol
+    }
+}
+
 @Immutable
 @Serializable
 data class Candle(

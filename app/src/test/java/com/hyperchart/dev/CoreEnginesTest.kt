@@ -11,6 +11,7 @@ import com.hyperchart.dev.domain.model.DrawingType
 import com.hyperchart.dev.domain.model.PriceScaleMode
 import com.hyperchart.dev.domain.model.SearchSortBy
 import com.hyperchart.dev.ui.chart.ChartMath
+import com.hyperchart.dev.ui.chart.ChartViewportState
 import com.hyperchart.dev.ui.chart.DrawingGrabTarget
 import com.hyperchart.dev.ui.chart.DrawingRenderer
 import org.junit.Assert.assertEquals
@@ -137,5 +138,24 @@ class CoreEnginesTest {
             basePrice = 100.0
         )
         assertTrue(bodyHit is DrawingGrabTarget.WholeDrawing)
+    }
+
+    @Test
+    fun disablingAutoScaleLocksPriceBoundsAcrossPanning() {
+        val candles = List(40) { i ->
+            val p = if (i < 20) 100.0 else 500.0
+            Candle(1_700_000_000_000L + i * 60_000L, p, p + 5.0, p - 5.0, p, 1000.0)
+        }
+        val vp = ChartViewportState()
+        val initialBounds = vp.resolvePriceBounds(candles, 0..19)
+        vp.setAutoScaleEnabled(false)
+        // Panning to candles around 500.0 must NOT auto-resize the locked Y-axis bounds
+        val lockedBounds = vp.resolvePriceBounds(candles, 20..39)
+        assertEquals(initialBounds.first, lockedBounds.first, 1e-6)
+        assertEquals(initialBounds.second, lockedBounds.second, 1e-6)
+        // Re-enabling auto scale immediately fits the 500.0 candles
+        vp.setAutoScaleEnabled(true)
+        val autoBounds = vp.resolvePriceBounds(candles, 20..39)
+        assertTrue(autoBounds.first > 400.0)
     }
 }

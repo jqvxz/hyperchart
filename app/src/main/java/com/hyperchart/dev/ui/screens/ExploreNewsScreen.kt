@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperchart.dev.data.remote.DefaultInstrumentCatalog
 import com.hyperchart.dev.domain.model.AssetClass
+import com.hyperchart.dev.domain.model.CurrencyConverter
+import com.hyperchart.dev.domain.model.DisplayCurrency
 import com.hyperchart.dev.domain.model.InstrumentQuote
 import com.hyperchart.dev.domain.model.NewsArticle
 import com.hyperchart.dev.ui.chart.ChartMath
@@ -69,6 +71,8 @@ import java.time.format.DateTimeFormatter
 fun ExploreNewsScreen(
     quotesMap: Map<String, InstrumentQuote>,
     news: List<NewsArticle>,
+    displayCurrency: DisplayCurrency = DisplayCurrency.NATIVE,
+    fxRates: Map<String, Double> = CurrencyConverter.defaultUsdRates,
     onOpenSearch: () -> Unit = {},
     onOpenSymbol: (String) -> Unit,
     onRefreshNews: (String) -> Unit
@@ -136,7 +140,7 @@ fun ExploreNewsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(topRow, key = { it.symbol }, contentType = { "spark_card" }) { q ->
-                        SparklineMarketCard(q) { onOpenSymbol(q.symbol) }
+                        SparklineMarketCard(q, displayCurrency, fxRates) { onOpenSymbol(q.symbol) }
                     }
                 }
                 if (bottomRow.isNotEmpty()) {
@@ -145,7 +149,7 @@ fun ExploreNewsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(bottomRow, key = { it.symbol }, contentType = { "spark_card" }) { q ->
-                            SparklineMarketCard(q) { onOpenSymbol(q.symbol) }
+                            SparklineMarketCard(q, displayCurrency, fxRates) { onOpenSymbol(q.symbol) }
                         }
                     }
                 }
@@ -214,7 +218,7 @@ fun ExploreNewsScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(gainers, key = { "g_${it.symbol}" }, contentType = { "mover_card" }) { q ->
-                    MoverCard(q) { onOpenSymbol(q.symbol) }
+                    MoverCard(q, displayCurrency, fxRates) { onOpenSymbol(q.symbol) }
                 }
             }
         }
@@ -232,7 +236,7 @@ fun ExploreNewsScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(losers, key = { "l_${it.symbol}" }, contentType = { "mover_card" }) { q ->
-                    MoverCard(q) { onOpenSymbol(q.symbol) }
+                    MoverCard(q, displayCurrency, fxRates) { onOpenSymbol(q.symbol) }
                 }
             }
         }
@@ -259,8 +263,15 @@ private fun CategoryPill(label: String, selected: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-private fun SparklineMarketCard(quote: InstrumentQuote, onClick: () -> Unit) {
+private fun SparklineMarketCard(
+    quote: InstrumentQuote,
+    displayCurrency: DisplayCurrency,
+    fxRates: Map<String, Double>,
+    onClick: () -> Unit
+) {
     val colors = LocalHyperChartColors.current
+    val mult = CurrencyConverter.multiplier(quote.currency, quote.assetClass, displayCurrency, fxRates)
+    val prefix = CurrencyConverter.prefixFor(displayCurrency, quote.assetClass)
     val isUp = quote.changePercent >= 0.0
     val deltaColor = if (isUp) colors.bullish else colors.bearish
     val sign = if (isUp) "+" else ""
@@ -287,7 +298,7 @@ private fun SparklineMarketCard(quote: InstrumentQuote, onClick: () -> Unit) {
             }
             Column {
                 Text(
-                    text = ChartMath.formatPrice(quote.price),
+                    text = "$prefix${ChartMath.formatPrice(quote.price * mult)}",
                     style = MaterialTheme.typography.titleMedium.tabular(),
                     color = colors.textPrimary,
                     fontWeight = FontWeight.SemiBold
@@ -346,8 +357,15 @@ private fun NewsStoryRow(article: NewsArticle, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MoverCard(quote: InstrumentQuote, onClick: () -> Unit) {
+private fun MoverCard(
+    quote: InstrumentQuote,
+    displayCurrency: DisplayCurrency,
+    fxRates: Map<String, Double>,
+    onClick: () -> Unit
+) {
     val colors = LocalHyperChartColors.current
+    val mult = CurrencyConverter.multiplier(quote.currency, quote.assetClass, displayCurrency, fxRates)
+    val prefix = CurrencyConverter.prefixFor(displayCurrency, quote.assetClass)
     val isUp = quote.changePercent >= 0.0
     val deltaColor = if (isUp) colors.bullish else colors.bearish
     val sign = if (isUp) "+" else ""
@@ -366,7 +384,7 @@ private fun MoverCard(quote: InstrumentQuote, onClick: () -> Unit) {
                 Text(quote.displaySymbol, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(6.dp))
-            Text(ChartMath.formatPrice(quote.price), style = MaterialTheme.typography.bodyMedium.tabular(), color = colors.textPrimary)
+            Text("$prefix${ChartMath.formatPrice(quote.price * mult)}", style = MaterialTheme.typography.bodyMedium.tabular(), color = colors.textPrimary)
             Text("$sign${"%.2f".format(quote.changePercent)}%", style = MaterialTheme.typography.labelMedium.tabular(), color = deltaColor)
         }
     }

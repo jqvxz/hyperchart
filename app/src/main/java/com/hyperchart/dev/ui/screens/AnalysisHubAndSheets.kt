@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FastRewind
+import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
@@ -53,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -82,6 +84,7 @@ import com.hyperchart.dev.domain.indicators.IndicatorType
 import com.hyperchart.dev.domain.model.AssetClass
 import com.hyperchart.dev.domain.model.ChartDrawing
 import com.hyperchart.dev.domain.model.ChartType
+import com.hyperchart.dev.domain.model.DisplayCurrency
 import com.hyperchart.dev.domain.model.DrawingType
 import com.hyperchart.dev.domain.model.InstrumentQuote
 import com.hyperchart.dev.domain.model.PerformanceStats
@@ -109,6 +112,7 @@ import kotlin.math.sin
 @Composable
 fun AnalysisHubSheet(
     chartState: ChartUiState,
+    displayCurrency: DisplayCurrency = DisplayCurrency.NATIVE,
     onSaveLayout: (String) -> Unit,
     onOpenLayouts: () -> Unit,
     onShareLayout: () -> Unit,
@@ -121,6 +125,8 @@ fun AnalysisHubSheet(
     onOpenObjectTree: () -> Unit,
     onOpenSymbolDetails: () -> Unit,
     onScaleModeChange: (PriceScaleMode) -> Unit,
+    onToggleAutoScale: () -> Unit,
+    onCurrencyChange: (DisplayCurrency) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val colors = LocalHyperChartColors.current
@@ -211,6 +217,46 @@ fun AnalysisHubSheet(
                 )
                 HubFilledTile(Icons.Outlined.CandlestickChart, "Chart type", Modifier.weight(1f), onOpenChartType)
                 HubFilledTile(Icons.Outlined.Layers, "Object Tree", Modifier.weight(1f), onOpenObjectTree)
+            }
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = colors.surfaceCard,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Currency", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                        Text(
+                            text = if (displayCurrency == DisplayCurrency.NATIVE) "Native (${chartState.quote.currency})" else "${displayCurrency.code} (${displayCurrency.displayName})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accent,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DisplayCurrency.entries.forEach { cur ->
+                            val sel = cur == displayCurrency
+                            val lbl = if (cur == DisplayCurrency.NATIVE) "Auto" else "${cur.code} ${cur.symbol.trim()}"
+                            Surface(
+                                onClick = { onCurrencyChange(cur) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (sel) colors.accent else colors.surfaceElevated
+                            ) {
+                                Text(
+                                    text = lbl.trim(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (sel) Color.White else colors.textPrimary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(20.dp))

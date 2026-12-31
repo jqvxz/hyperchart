@@ -91,6 +91,7 @@ fun MultiPaneChartCanvas(
     onCommitDirectDrawing: (List<DrawingPoint>) -> Unit = {},
     onUpdateDrawingPoints: (String, List<DrawingPoint>) -> Unit = { _, _ -> },
     onSelectDrawing: (String?) -> Unit,
+    onAutoScaleChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalHyperChartColors.current
@@ -169,10 +170,7 @@ fun MultiPaneChartCanvas(
 
                         fun offsetToPoint(o: Offset): DrawingPoint {
                             val vis = ChartMath.visibleRange(candlesSnap.size, chartW, viewport.barSpacingPx, viewport.rightOffsetBars)
-                            val (minP, maxP) = ChartMath.computeVisiblePriceBounds(
-                                candlesSnap, vis,
-                                viewport.manualPriceScaleFactor, viewport.manualPricePanRatio, viewport.isAutoScale
-                            )
+                            val (minP, maxP) = viewport.resolvePriceBounds(candlesSnap, vis)
                             val baseP = candlesSnap.getOrNull(vis.first)?.close ?: 1.0
                             val idx = ChartMath.xToIndex(o.x, candlesSnap.size, chartW, viewport.barSpacingPx, viewport.rightOffsetBars)
                             val tMs = ChartMath.indexToTime(idx, candlesSnap)
@@ -262,10 +260,7 @@ fun MultiPaneChartCanvas(
                         // 2. Grab & Drag anchor handle or body of any unlocked drawing (zero background chart pan)
                         if (down.position.x <= chartW && down.position.y <= mainH && currentDrawings.isNotEmpty()) {
                             val vis = ChartMath.visibleRange(candlesSnap.size, chartW, viewport.barSpacingPx, viewport.rightOffsetBars)
-                            val (minP, maxP) = ChartMath.computeVisiblePriceBounds(
-                                candlesSnap, vis,
-                                viewport.manualPriceScaleFactor, viewport.manualPricePanRatio, viewport.isAutoScale
-                            )
+                            val (minP, maxP) = viewport.resolvePriceBounds(candlesSnap, vis)
                             val baseP = candlesSnap.getOrNull(vis.first)?.close ?: 1.0
                             val preSelected = currentSelectedId?.let { id -> currentDrawings.firstOrNull { it.id == id } }
                             val grab = DrawingRenderer.findGrabTarget(
@@ -392,12 +387,16 @@ fun MultiPaneChartCanvas(
                             if (movedSignificantly) {
                                 if (startedOnAxis && !wasMultiTouch) {
                                     viewport.scalePriceAxis(pan.y)
+                                    onAutoScaleChanged(false)
                                 } else {
                                     if (abs(zoom - 1f) > 0.002f && centroid != Offset.Unspecified) {
                                         viewport.zoomAt(zoom, centroid.x, chartW, currentCandles.size)
                                     }
                                     if (abs(pan.x) > 0.1f) {
                                         viewport.panByPixels(pan.x, currentCandles.size)
+                                    }
+                                    if (!viewport.isAutoScale && !wasMultiTouch && abs(pan.y) > 0.1f) {
+                                        viewport.panPriceByPixels(pan.y, mainH)
                                     }
                                 }
                                 event.changes.forEach { ch ->
@@ -435,8 +434,10 @@ fun MultiPaneChartCanvas(
                             val chartW = (size.width - axisPx).coerceAtLeast(1f)
                             if (offset.x > chartW) {
                                 viewport.resetPriceScale()
+                                onAutoScaleChanged(true)
                             } else {
                                 viewport.resetView()
+                                onAutoScaleChanged(true)
                             }
                         },
                         onLongPress = { offset ->
@@ -472,10 +473,7 @@ fun MultiPaneChartCanvas(
                                 onCrosshairChanged(null)
                             } else if (offset.x <= chartW && offset.y <= mainH && candlesSnap.isNotEmpty() && drawingsSnap.isNotEmpty()) {
                                 val visible = ChartMath.visibleRange(candlesSnap.size, chartW, viewport.barSpacingPx, viewport.rightOffsetBars)
-                                val (minP, maxP) = ChartMath.computeVisiblePriceBounds(
-                                    candlesSnap, visible,
-                                    viewport.manualPriceScaleFactor, viewport.manualPricePanRatio, viewport.isAutoScale
-                                )
+                                val (minP, maxP) = viewport.resolvePriceBounds(candlesSnap, visible)
                                 val baseP = candlesSnap.getOrNull(visible.first)?.close ?: 1.0
                                 val hitId = DrawingRenderer.hitTest(
                                     tap = offset,
@@ -514,10 +512,7 @@ fun MultiPaneChartCanvas(
             val visible = ChartMath.visibleRange(renderCandles.size, chartW, viewport.barSpacingPx, viewport.rightOffsetBars)
             if (visible.isEmpty()) return@Canvas
 
-            val (minPrice, maxPrice) = ChartMath.computeVisiblePriceBounds(
-                renderCandles, visible,
-                viewport.manualPriceScaleFactor, viewport.manualPricePanRatio, viewport.isAutoScale
-            )
+            val (minPrice, maxPrice) = viewport.resolvePriceBounds(renderCandles, visible)
             val basePrice = renderCandles[visible.first].close
 
             // 1. Background grid lines (price & time)

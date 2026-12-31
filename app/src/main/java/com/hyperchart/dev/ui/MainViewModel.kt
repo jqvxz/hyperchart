@@ -19,6 +19,8 @@ import com.hyperchart.dev.domain.model.AssetClass
 import com.hyperchart.dev.domain.model.Candle
 import com.hyperchart.dev.domain.model.ChartDrawing
 import com.hyperchart.dev.domain.model.ChartType
+import com.hyperchart.dev.domain.model.CurrencyConverter
+import com.hyperchart.dev.domain.model.DisplayCurrency
 import com.hyperchart.dev.domain.model.DrawingPoint
 import com.hyperchart.dev.domain.model.DrawingType
 import com.hyperchart.dev.domain.model.InstrumentQuote
@@ -59,6 +61,7 @@ data class ChartUiState(
     val timeframe: Timeframe = Timeframe.D1,
     val chartType: ChartType = ChartType.CANDLESTICK,
     val scaleMode: PriceScaleMode = PriceScaleMode.LINEAR,
+    val isAutoScale: Boolean = true,
     val candles: List<Candle> = emptyList(),
     val isLoading: Boolean = true,
     val compareSymbol: String? = null,
@@ -156,6 +159,9 @@ class MainViewModel(
     private val _searchState = MutableStateFlow(SearchUiState())
     val searchState: StateFlow<SearchUiState> = _searchState.asStateFlow()
 
+    private val _fxRates = MutableStateFlow<Map<String, Double>>(CurrencyConverter.defaultUsdRates)
+    val fxRates: StateFlow<Map<String, Double>> = _fxRates.asStateFlow()
+
     private val undoDrawingStack = ArrayDeque<ChartDrawing>()
     private val redoDrawingStack = ArrayDeque<ChartDrawing>()
     private var chartLoadJob: Job? = null
@@ -179,12 +185,14 @@ class MainViewModel(
                     timeframe = initial.defaultTimeframe,
                     chartType = initial.defaultChartType,
                     scaleMode = initial.defaultScaleMode,
+                    isAutoScale = initial.autoScale,
                     drawingStrokeWidthDp = initial.defaultDrawingWidthDp
                 )
             }
             repo.liveStreamer.setEnabled(initial.liveStreamingEnabled)
             openSymbol(initial.lastActiveSymbol, openFullScreen = false)
             refreshNews()
+            launch { _fxRates.value = repo.fetchUsdFxRates() }
         }
 
         // Observe watchlist items whenever activeWatchlistId changes
@@ -361,6 +369,17 @@ class MainViewModel(
 
     fun setScaleMode(mode: PriceScaleMode) {
         _chartState.update { it.copy(scaleMode = mode) }
+    }
+
+    fun setAutoScale(enabled: Boolean) {
+        _chartState.update { it.copy(isAutoScale = enabled) }
+        viewModelScope.launch { prefs.setAutoScale(enabled) }
+    }
+
+    fun toggleAutoScale() {
+        val next = !_chartState.value.isAutoScale
+        setAutoScale(next)
+        flashBanner(if (next) "Auto resize enabled" else "Auto resize disabled (free pan)")
     }
 
     private fun loadChartSeries(symbol: String, timeframe: Timeframe) {
@@ -868,6 +887,10 @@ class MainViewModel(
     // --- Settings ---
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { prefs.setThemeMode(mode) }
     fun setCandlePalette(palette: CandlePalette) = viewModelScope.launch { prefs.setCandlePalette(palette) }
+    fun setDisplayCurrency(currency: DisplayCurrency) = viewModelScope.launch {
+        prefs.setDisplayCurrency(currency)
+        flashBanner("Currency: ${if (currency == DisplayCurrency.NATIVE) "Native" else "${currency.code} (${currency.symbol.trim()})"}")
+    }
     fun setCompactWatchlist(compact: Boolean) = viewModelScope.launch { prefs.setCompactWatchlist(compact) }
     fun setHapticsEnabled(enabled: Boolean) = viewModelScope.launch { prefs.setHapticsEnabled(enabled) }
     fun setDefaultTimeframe(tf: Timeframe) = viewModelScope.launch {
@@ -914,6 +937,9 @@ class MainViewModel(
     fun resetDefaults() = viewModelScope.launch {
         prefs.setThemeMode(ThemeMode.DARK)
         prefs.setCandlePalette(CandlePalette.TRADINGVIEW)
+        prefs.setDisplayCurrency(DisplayCurrency.NATIVE)
+        prefs.setAutoScale(true)
+        _chartState.update { it.copy(isAutoScale = true) }
         prefs.setGridMode(GridMode.BOTH)
         prefs.setShowVolume(true)
         prefs.setShowLivePriceLine(true)

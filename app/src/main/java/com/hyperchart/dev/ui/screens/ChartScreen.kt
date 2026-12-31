@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperchart.dev.data.local.UserSettings
 import com.hyperchart.dev.domain.model.ChartDrawing
+import com.hyperchart.dev.domain.model.CurrencyConverter
 import com.hyperchart.dev.domain.model.DrawingPoint
 import com.hyperchart.dev.domain.model.DrawingType
 import com.hyperchart.dev.ui.ChartUiState
@@ -87,6 +88,7 @@ fun ChartScreen(
     state: ChartUiState,
     drawings: List<ChartDrawing>,
     settings: UserSettings,
+    fxRates: Map<String, Double> = CurrencyConverter.defaultUsdRates,
     onClose: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenTimeframes: () -> Unit,
@@ -107,6 +109,7 @@ fun ChartScreen(
     onToggleDrawingLocked: () -> Unit,
     onDeleteSelectedDrawing: () -> Unit,
     onSelectDrawing: (String?) -> Unit,
+    onAutoScaleChanged: (Boolean) -> Unit,
     onStepReplay: () -> Unit,
     onToggleReplayPlay: () -> Unit,
     onExitReplay: () -> Unit
@@ -115,9 +118,11 @@ fun ChartScreen(
     val context = LocalContext.current
     val viewport = remember { ChartViewportState() }
     LaunchedEffect(state.scaleMode) { viewport.scaleMode = state.scaleMode }
+    LaunchedEffect(state.isAutoScale) { viewport.setAutoScaleEnabled(state.isAutoScale) }
     LaunchedEffect(state.symbol, state.timeframe) {
         viewport.resetView()
         viewport.rightOffsetBars = -settings.rightMarginBars.toFloat()
+        if (!state.isAutoScale) onAutoScaleChanged(true)
     }
     LaunchedEffect(settings.rightMarginBars) {
         viewport.rightOffsetBars = -settings.rightMarginBars.toFloat()
@@ -126,9 +131,18 @@ fun ChartScreen(
     var pendingTextPoint by remember { mutableStateOf<DrawingPoint?>(null) }
     var noteInput by remember { mutableStateOf("") }
 
-    val activeCandles = remember(state.candles, state.isReplayMode, state.replayBarCount) {
-        if (state.isReplayMode) state.candles.take(state.replayBarCount.coerceIn(1, state.candles.size.coerceAtLeast(1)))
+    val fxMult = remember(state.quote.currency, state.quote.assetClass, settings.displayCurrency, fxRates) {
+        CurrencyConverter.multiplier(state.quote.currency, state.quote.assetClass, settings.displayCurrency, fxRates)
+    }
+    val curPrefix = remember(state.quote.assetClass, settings.displayCurrency) {
+        CurrencyConverter.prefixFor(settings.displayCurrency, state.quote.assetClass)
+    }
+
+    val activeCandles = remember(state.candles, state.isReplayMode, state.replayBarCount, fxMult) {
+        val base = if (state.isReplayMode) state.candles.take(state.replayBarCount.coerceIn(1, state.candles.size.coerceAtLeast(1)))
         else state.candles
+        if (kotlin.math.abs(fxMult - 1.0) < 1e-6) base
+        else base.map { c -> c.copy(open = c.open * fxMult, high = c.high * fxMult, low = c.low * fxMult, close = c.close * fxMult) }
     }
 
     val isPositive = state.quote.change >= 0.0
@@ -172,14 +186,14 @@ fun ChartScreen(
                         val inspected = state.crosshairIndex?.let { activeCandles.getOrNull(it) }
                         if (inspected != null) {
                             Text(
-                                text = "O ${ChartMath.formatPrice(inspected.open)}  H ${ChartMath.formatPrice(inspected.high)}  L ${ChartMath.formatPrice(inspected.low)}  C ${ChartMath.formatPrice(inspected.close)}",
+                                text = "O $curPrefix${ChartMath.formatPrice(inspected.open)}  H $curPrefix${ChartMath.formatPrice(inspected.high)}  L $curPrefix${ChartMath.formatPrice(inspected.low)}  C $curPrefix${ChartMath.formatPrice(inspected.close)}",
                                 style = MaterialTheme.typography.labelMedium.tabular(),
                                 color = colors.textSecondary,
                                 maxLines = 1
                             )
                         } else {
                             Text(
-                                text = "${ChartMath.formatPrice(state.quote.price)}  $sign${ChartMath.formatPrice(state.quote.change)} ($sign${"%.2f".format(state.quote.changePercent)}%)",
+                                text = "$curPrefix${ChartMath.formatPrice(state.quote.price * fxMult)}  $sign$curPrefix${ChartMath.formatPrice(state.quote.change * fxMult)} ($sign${"%.2f".format(state.quote.changePercent)}%)",
                                 style = MaterialTheme.typography.bodyMedium.tabular(),
                                 color = deltaColor,
                                 fontWeight = FontWeight.Medium
@@ -298,7 +312,8 @@ fun ChartScreen(
                     },
                     onCommitDirectDrawing = onCommitDirectDrawing,
                     onUpdateDrawingPoints = onUpdateDrawingPoints,
-                    onSelectDrawing = onSelectDrawing
+                    onSelectDrawing = onSelectDrawing,
+                    onAutoScaleChanged = onAutoScaleChanged
                 )
 
                 if (state.isLoading && activeCandles.isEmpty()) {

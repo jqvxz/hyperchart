@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import com.hyperchart.dev.data.local.WatchlistEntity
 import com.hyperchart.dev.data.local.WatchlistItemEntity
 import com.hyperchart.dev.domain.model.AssetClass
+import com.hyperchart.dev.domain.model.CurrencyConverter
+import com.hyperchart.dev.domain.model.DisplayCurrency
 import com.hyperchart.dev.domain.model.InstrumentQuote
 import com.hyperchart.dev.ui.chart.ChartMath
 import com.hyperchart.dev.ui.components.SymbolBadge
@@ -76,6 +78,8 @@ fun WatchlistScreen(
     quotesMap: Map<String, InstrumentQuote>,
     flaggedOnly: Boolean,
     compactRows: Boolean = false,
+    displayCurrency: DisplayCurrency = DisplayCurrency.NATIVE,
+    fxRates: Map<String, Double> = CurrencyConverter.defaultUsdRates,
     onSelectWatchlist: (Long) -> Unit,
     onCreateWatchlist: (String) -> Unit,
     onToggleFlaggedOnly: () -> Unit,
@@ -220,6 +224,8 @@ fun WatchlistScreen(
                             item = item,
                             quote = quote,
                             compact = compactRows,
+                            displayCurrency = displayCurrency,
+                            fxRates = fxRates,
                             onClick = { onOpenSymbol(item.symbol) },
                             onToggleFlag = { onToggleItemFlag(item.id) },
                             onRemove = { onRemoveItem(item.symbol) }
@@ -264,13 +270,18 @@ private fun WatchlistRow(
     item: WatchlistItemEntity,
     quote: InstrumentQuote?,
     compact: Boolean,
+    displayCurrency: DisplayCurrency,
+    fxRates: Map<String, Double>,
     onClick: () -> Unit,
     onToggleFlag: () -> Unit,
     onRemove: () -> Unit
 ) {
     val colors = LocalHyperChartColors.current
-    val price = quote?.price ?: 0.0
-    val change = quote?.change ?: 0.0
+    val ac = quote?.assetClass ?: runCatching { AssetClass.valueOf(item.assetClass) }.getOrDefault(AssetClass.STOCKS)
+    val mult = CurrencyConverter.multiplier(quote?.currency ?: "USD", ac, displayCurrency, fxRates)
+    val prefix = CurrencyConverter.prefixFor(displayCurrency, ac)
+    val price = (quote?.price ?: 0.0) * mult
+    val change = (quote?.change ?: 0.0) * mult
     val pct = quote?.changePercent ?: 0.0
     val isUp = change >= 0.0
     val deltaColor = if (isUp) colors.bullish else colors.bearish
@@ -335,13 +346,13 @@ private fun WatchlistRow(
 
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = if (price > 0) ChartMath.formatPrice(price) else "—",
+                text = if (price > 0) "$prefix${ChartMath.formatPrice(price)}" else "—",
                 style = MaterialTheme.typography.titleMedium.tabular(),
                 color = colors.textPrimary,
                 fontWeight = FontWeight.Medium
             )
             Text(
-                text = "$sign${ChartMath.formatPrice(change)}  $sign${"%.2f".format(pct)}%",
+                text = "$sign$prefix${ChartMath.formatPrice(change)}  $sign${"%.2f".format(pct)}%",
                 style = MaterialTheme.typography.bodyMedium.tabular(),
                 color = deltaColor,
                 fontSize = 12.sp

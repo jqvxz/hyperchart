@@ -126,6 +126,30 @@ class YahooFinanceClient(private val client: OkHttpClient) {
     }
 
     /**
+     * Fetches live USD-based FX conversion rates (units of currency per 1 USD).
+     */
+    suspend fun fetchUsdFxRates(): Map<String, Double> = withContext(Dispatchers.IO) {
+        val rates = com.hyperchart.dev.domain.model.CurrencyConverter.defaultUsdRates.toMutableMap()
+        val pairs = listOf(
+            "EURUSD=X" to ("EUR" to true),
+            "GBPUSD=X" to ("GBP" to true),
+            "AUDUSD=X" to ("AUD" to true),
+            "USDCHF=X" to ("CHF" to false),
+            "USDJPY=X" to ("JPY" to false),
+            "USDCAD=X" to ("CAD" to false)
+        )
+        for ((sym, meta) in pairs) {
+            val (code, invert) = meta
+            val q = fetchQuoteSummary(sym)
+            val p = q?.price ?: continue
+            if (p > 0.0) {
+                rates[code] = if (invert) 1.0 / p else p
+            }
+        }
+        rates
+    }
+
+    /**
      * Searches by Symbol, Company Name, ISIN, or CUSIP using Yahoo Finance v1 search.
      */
     suspend fun searchInstruments(query: String): List<InstrumentQuote> = withContext(Dispatchers.IO) {

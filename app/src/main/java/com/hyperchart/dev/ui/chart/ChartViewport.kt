@@ -26,6 +26,11 @@ class ChartViewportState {
     var isAutoScale by mutableStateOf(true)
     var scaleMode by mutableStateOf(PriceScaleMode.LINEAR)
 
+    var lockedMinPrice: Double? by mutableStateOf(null)
+    var lockedMaxPrice: Double? by mutableStateOf(null)
+    private var lastAutoMin: Double = 0.0
+    private var lastAutoMax: Double = 100.0
+
     fun resetView() {
         barSpacingPx = 16f
         rightOffsetBars = -6f
@@ -35,7 +40,54 @@ class ChartViewportState {
     fun resetPriceScale() {
         manualPriceScaleFactor = 1f
         manualPricePanRatio = 0f
+        lockedMinPrice = null
+        lockedMaxPrice = null
         isAutoScale = true
+    }
+
+    fun setAutoScaleEnabled(enabled: Boolean) {
+        if (enabled) {
+            resetPriceScale()
+        } else {
+            if (lockedMinPrice == null || lockedMaxPrice == null) {
+                lockedMinPrice = lastAutoMin
+                lockedMaxPrice = lastAutoMax
+            }
+            isAutoScale = false
+        }
+    }
+
+    fun resolvePriceBounds(candles: List<Candle>, visible: IntRange): Pair<Double, Double> {
+        if (!isAutoScale) {
+            val lMin = lockedMinPrice
+            val lMax = lockedMaxPrice
+            if (lMin != null && lMax != null && lMax > lMin) {
+                return lMin to lMax
+            }
+        }
+        val (autoMin, autoMax) = ChartMath.computeVisiblePriceBounds(
+            candles, visible, manualPriceScaleFactor, manualPricePanRatio, isAutoScale = true
+        )
+        if (autoMax > autoMin) {
+            lastAutoMin = autoMin
+            lastAutoMax = autoMax
+            if (!isAutoScale) {
+                lockedMinPrice = autoMin
+                lockedMaxPrice = autoMax
+            }
+        }
+        return autoMin to autoMax
+    }
+
+    fun panPriceByPixels(dyPx: Float, mainHeightPx: Float) {
+        if (isAutoScale || mainHeightPx <= 1f) return
+        val lMin = lockedMinPrice ?: lastAutoMin
+        val lMax = lockedMaxPrice ?: lastAutoMax
+        val range = (lMax - lMin).coerceAtLeast(1e-5)
+        // Dragging down (dyPx > 0) shifts price window upward so candles move down with finger
+        val deltaPrice = (dyPx / mainHeightPx) * range
+        lockedMinPrice = lMin + deltaPrice
+        lockedMaxPrice = lMax + deltaPrice
     }
 
     fun panByPixels(dxPx: Float, totalBars: Int) {
@@ -59,9 +111,18 @@ class ChartViewportState {
     }
 
     fun scalePriceAxis(dyPx: Float) {
-        isAutoScale = false
-        val factor = (1f + dyPx / 240f).coerceIn(0.85f, 1.15f)
-        manualPriceScaleFactor = (manualPriceScaleFactor * factor).coerceIn(0.25f, 4.0f)
+        if (isAutoScale) {
+            lockedMinPrice = lastAutoMin
+            lockedMaxPrice = lastAutoMax
+            isAutoScale = false
+        }
+        val lMin = lockedMinPrice ?: lastAutoMin
+        val lMax = lockedMaxPrice ?: lastAutoMax
+        val factor = (1.0 + dyPx / 240.0).coerceIn(0.85, 1.15)
+        val mid = (lMin + lMax) / 2.0
+        val half = ((lMax - lMin) / 2.0 * factor).coerceAtLeast(1e-5)
+        lockedMinPrice = mid - half
+        lockedMaxPrice = mid + half
     }
 }
 

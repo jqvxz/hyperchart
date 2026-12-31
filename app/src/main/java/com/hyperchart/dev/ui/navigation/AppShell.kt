@@ -88,11 +88,13 @@ private fun FullScreenChartScope(
     val chartState by vm.chartState.collectAsState()
     val drawings by vm.drawings.collectAsState()
     val settings by vm.settings.collectAsState()
+    val fxRates by vm.fxRates.collectAsState()
 
     ChartScreen(
         state = chartState,
         drawings = drawings,
         settings = settings,
+        fxRates = fxRates,
         onClose = { vm.setChartFullScreen(false) },
         onOpenSearch = { onOpenSheet(ActiveSheet.SEARCH) },
         onOpenTimeframes = { onOpenSheet(ActiveSheet.TIMEFRAMES) },
@@ -113,6 +115,7 @@ private fun FullScreenChartScope(
         onToggleDrawingLocked = vm::toggleSelectedDrawingLocked,
         onDeleteSelectedDrawing = vm::deleteSelectedDrawing,
         onSelectDrawing = vm::selectDrawing,
+        onAutoScaleChanged = vm::setAutoScale,
         onStepReplay = vm::stepReplayForward,
         onToggleReplayPlay = vm::toggleReplayPlayPause,
         onExitReplay = vm::toggleBarReplay
@@ -127,6 +130,7 @@ private fun WatchlistTabScope(vm: MainViewModel, onOpenSearch: () -> Unit) {
     val flaggedOnly by vm.flaggedOnly.collectAsState()
     val quotesMap by vm.quotesMap.collectAsState()
     val settings by vm.settings.collectAsState()
+    val fxRates by vm.fxRates.collectAsState()
 
     WatchlistScreen(
         watchlists = watchlists,
@@ -135,6 +139,8 @@ private fun WatchlistTabScope(vm: MainViewModel, onOpenSearch: () -> Unit) {
         quotesMap = quotesMap,
         flaggedOnly = flaggedOnly,
         compactRows = settings.compactWatchlist,
+        displayCurrency = settings.displayCurrency,
+        fxRates = fxRates,
         onSelectWatchlist = vm::selectWatchlist,
         onCreateWatchlist = vm::createWatchlist,
         onToggleFlaggedOnly = vm::toggleFlaggedOnly,
@@ -149,10 +155,14 @@ private fun WatchlistTabScope(vm: MainViewModel, onOpenSearch: () -> Unit) {
 private fun ExploreTabScope(vm: MainViewModel, onOpenSearch: () -> Unit) {
     val quotesMap by vm.quotesMap.collectAsState()
     val news by vm.news.collectAsState()
+    val settings by vm.settings.collectAsState()
+    val fxRates by vm.fxRates.collectAsState()
 
     ExploreNewsScreen(
         quotesMap = quotesMap,
         news = news,
+        displayCurrency = settings.displayCurrency,
+        fxRates = fxRates,
         onOpenSearch = onOpenSearch,
         onOpenSymbol = { vm.openSymbol(it, openFullScreen = true) },
         onRefreshNews = vm::refreshNews
@@ -185,11 +195,13 @@ private fun SettingsTabScope(vm: MainViewModel) {
         settings = settings,
         onThemeChange = vm::setThemeMode,
         onPaletteChange = vm::setCandlePalette,
+        onCurrencyChange = vm::setDisplayCurrency,
         onCompactWatchlistChange = vm::setCompactWatchlist,
         onHapticsChange = vm::setHapticsEnabled,
         onDefaultTimeframeChange = vm::setDefaultTimeframe,
         onDefaultChartTypeChange = vm::setDefaultChartType,
         onDefaultScaleModeChange = vm::setDefaultScaleMode,
+        onAutoScaleChange = vm::setAutoScale,
         onGridModeChange = vm::setGridMode,
         onShowVolumeChange = vm::setShowVolume,
         onShowLivePriceLineChange = vm::setShowLivePriceLine,
@@ -224,6 +236,7 @@ private fun ActiveModalSheetHost(
     val symbolNote by vm.symbolNote.collectAsState()
     val searchState by vm.searchState.collectAsState()
     val favoriteSymbols by vm.favoriteSymbols.collectAsState()
+    val settings by vm.settings.collectAsState()
     val colors = LocalHyperChartColors.current
     val context = LocalContext.current
 
@@ -292,6 +305,7 @@ private fun ActiveModalSheetHost(
         )
         ActiveSheet.ANALYSIS_HUB -> AnalysisHubSheet(
             chartState = chartState,
+            displayCurrency = settings.displayCurrency,
             onSaveLayout = { name -> vm.saveCurrentLayout(name) },
             onOpenLayouts = { onNavigateSheet(ActiveSheet.LAYOUTS) },
             onShareLayout = {
@@ -324,6 +338,8 @@ private fun ActiveModalSheetHost(
             onOpenObjectTree = { onNavigateSheet(ActiveSheet.OBJECT_TREE) },
             onOpenSymbolDetails = { onNavigateSheet(ActiveSheet.SYMBOL_DETAILS) },
             onScaleModeChange = vm::setScaleMode,
+            onToggleAutoScale = vm::toggleAutoScale,
+            onCurrencyChange = vm::setDisplayCurrency,
             onDismiss = onDismiss
         )
         ActiveSheet.CHART_TYPE -> ChartTypeSheet(

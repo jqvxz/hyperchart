@@ -226,6 +226,8 @@ class MarketRepository(
 
     suspend fun fetchNews(query: String = "stock market finance"): List<NewsArticle> = yahooClient.fetchNews(query)
 
+    suspend fun fetchUsdFxRates(): Map<String, Double> = yahooClient.fetchUsdFxRates()
+
     suspend fun fetchPerformanceAndSeasonals(symbol: String): Pair<PerformanceStats, List<SeasonalYearSeries>> =
         withContext(Dispatchers.IO) {
             val daily = yahooClient.fetchDailyHistory(symbol, "3y").ifEmpty {

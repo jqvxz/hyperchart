@@ -67,6 +67,7 @@ import com.hyperchart.dev.data.local.CustomScriptEntity
 import com.hyperchart.dev.data.local.GridMode
 import com.hyperchart.dev.data.local.UserSettings
 import com.hyperchart.dev.domain.model.ChartType
+import com.hyperchart.dev.domain.model.DisplayCurrency
 import com.hyperchart.dev.domain.model.PriceScaleMode
 import com.hyperchart.dev.domain.model.Timeframe
 import com.hyperchart.dev.ui.components.SymbolBadge
@@ -561,11 +562,13 @@ fun SettingsScreen(
     settings: UserSettings,
     onThemeChange: (ThemeMode) -> Unit,
     onPaletteChange: (CandlePalette) -> Unit,
+    onCurrencyChange: (DisplayCurrency) -> Unit,
     onCompactWatchlistChange: (Boolean) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
     onDefaultTimeframeChange: (Timeframe) -> Unit,
     onDefaultChartTypeChange: (ChartType) -> Unit,
     onDefaultScaleModeChange: (PriceScaleMode) -> Unit,
+    onAutoScaleChange: (Boolean) -> Unit,
     onGridModeChange: (GridMode) -> Unit,
     onShowVolumeChange: (Boolean) -> Unit,
     onShowLivePriceLineChange: (Boolean) -> Unit,
@@ -659,6 +662,25 @@ fun SettingsScreen(
                     }
 
                     HorizontalDivider(color = colors.border.copy(alpha = 0.4f), modifier = Modifier.padding(vertical = 6.dp))
+                    Text("Display currency", style = MaterialTheme.typography.bodyLarge, color = colors.textPrimary)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Convert stocks, ETFs, crypto & funds into your preferred currency",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textMuted
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DisplayCurrency.entries.forEach { cur ->
+                            val lbl = if (cur == DisplayCurrency.NATIVE) "Auto (Native)" else "${cur.code} ${cur.symbol.trim()}"
+                            SmallOptionPill(lbl.trim(), settings.displayCurrency == cur) { onCurrencyChange(cur) }
+                        }
+                    }
+
+                    HorizontalDivider(color = colors.border.copy(alpha = 0.4f), modifier = Modifier.padding(vertical = 6.dp))
                     SettingsSwitchRow("Compact watchlist rows", "Denser single-line rows in Watchlist", settings.compactWatchlist, onCompactWatchlistChange)
                     HorizontalDivider(color = colors.border.copy(alpha = 0.4f))
                     SettingsSwitchRow("Tactile haptic feedback", "Vibrate lightly on crosshair & drawing snaps", settings.hapticsEnabled, onHapticsChange)
@@ -745,6 +767,8 @@ fun SettingsScreen(
                         colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent)
                     )
 
+                    HorizontalDivider(color = colors.border.copy(alpha = 0.4f))
+                    SettingsSwitchRow("Auto zoom / resize", "Automatically fit Y-axis price range to visible candles", settings.autoScale, onAutoScaleChange)
                     HorizontalDivider(color = colors.border.copy(alpha = 0.4f))
                     SettingsSwitchRow("Show volume histogram", "Overlay volume bars at bottom of main chart", settings.showVolume, onShowVolumeChange)
                     HorizontalDivider(color = colors.border.copy(alpha = 0.4f))

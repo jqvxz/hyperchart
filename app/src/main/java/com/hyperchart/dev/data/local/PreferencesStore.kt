@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hyperchart.dev.domain.model.ChartType
+import com.hyperchart.dev.domain.model.DisplayCurrency
 import com.hyperchart.dev.domain.model.PriceScaleMode
 import com.hyperchart.dev.domain.model.Timeframe
 import com.hyperchart.dev.ui.theme.CandlePalette
@@ -30,11 +31,13 @@ enum class GridMode(val label: String) {
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val candlePalette: CandlePalette = CandlePalette.TRADINGVIEW,
+    val displayCurrency: DisplayCurrency = DisplayCurrency.NATIVE,
     val compactWatchlist: Boolean = false,
     val hapticsEnabled: Boolean = true,
     val defaultTimeframe: Timeframe = Timeframe.D1,
     val defaultChartType: ChartType = ChartType.CANDLESTICK,
     val defaultScaleMode: PriceScaleMode = PriceScaleMode.LINEAR,
+    val autoScale: Boolean = true,
     val gridMode: GridMode = GridMode.BOTH,
     val showGrid: Boolean = true,
     val showVolume: Boolean = true,
@@ -56,11 +59,13 @@ class PreferencesStore(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val CANDLE_PALETTE = stringPreferencesKey("candle_palette")
+        val DISPLAY_CURRENCY = stringPreferencesKey("display_currency")
         val COMPACT_WATCHLIST = booleanPreferencesKey("compact_watchlist")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val DEFAULT_TF = stringPreferencesKey("default_timeframe")
         val DEFAULT_CHART_TYPE = stringPreferencesKey("default_chart_type")
         val DEFAULT_SCALE_MODE = stringPreferencesKey("default_scale_mode")
+        val AUTO_SCALE = booleanPreferencesKey("auto_scale")
         val GRID_MODE = stringPreferencesKey("grid_mode")
         val SHOW_GRID = booleanPreferencesKey("show_grid")
         val SHOW_VOLUME = booleanPreferencesKey("show_volume")
@@ -84,11 +89,13 @@ class PreferencesStore(private val context: Context) {
         UserSettings(
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK,
             candlePalette = prefs[Keys.CANDLE_PALETTE]?.let { runCatching { CandlePalette.valueOf(it) }.getOrNull() } ?: CandlePalette.TRADINGVIEW,
+            displayCurrency = prefs[Keys.DISPLAY_CURRENCY]?.let { runCatching { DisplayCurrency.valueOf(it) }.getOrNull() } ?: DisplayCurrency.NATIVE,
             compactWatchlist = prefs[Keys.COMPACT_WATCHLIST] ?: false,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             defaultTimeframe = prefs[Keys.DEFAULT_TF]?.let { runCatching { Timeframe.valueOf(it) }.getOrNull() } ?: Timeframe.D1,
             defaultChartType = prefs[Keys.DEFAULT_CHART_TYPE]?.let { runCatching { ChartType.valueOf(it) }.getOrNull() } ?: ChartType.CANDLESTICK,
             defaultScaleMode = prefs[Keys.DEFAULT_SCALE_MODE]?.let { runCatching { PriceScaleMode.valueOf(it) }.getOrNull() } ?: PriceScaleMode.LINEAR,
+            autoScale = prefs[Keys.AUTO_SCALE] ?: true,
             gridMode = gridMode,
             showGrid = gridMode != GridMode.NONE,
             showVolume = prefs[Keys.SHOW_VOLUME] ?: true,
@@ -109,11 +116,13 @@ class PreferencesStore(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     suspend fun setCandlePalette(palette: CandlePalette) = context.dataStore.edit { it[Keys.CANDLE_PALETTE] = palette.name }
+    suspend fun setDisplayCurrency(currency: DisplayCurrency) = context.dataStore.edit { it[Keys.DISPLAY_CURRENCY] = currency.name }
     suspend fun setCompactWatchlist(compact: Boolean) = context.dataStore.edit { it[Keys.COMPACT_WATCHLIST] = compact }
     suspend fun setHapticsEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
     suspend fun setDefaultTimeframe(tf: Timeframe) = context.dataStore.edit { it[Keys.DEFAULT_TF] = tf.name }
     suspend fun setDefaultChartType(ct: ChartType) = context.dataStore.edit { it[Keys.DEFAULT_CHART_TYPE] = ct.name }
     suspend fun setDefaultScaleMode(sm: PriceScaleMode) = context.dataStore.edit { it[Keys.DEFAULT_SCALE_MODE] = sm.name }
+    suspend fun setAutoScale(enabled: Boolean) = context.dataStore.edit { it[Keys.AUTO_SCALE] = enabled }
     suspend fun setGridMode(mode: GridMode) = context.dataStore.edit {
         it[Keys.GRID_MODE] = mode.name
         it[Keys.SHOW_GRID] = mode != GridMode.NONE
