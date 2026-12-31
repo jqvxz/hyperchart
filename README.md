@@ -1,6 +1,6 @@
 # HyperChart
 
-An open-source, account-free native Android charting app (Kotlin + Jetpack Compose), built as a rewrite inspired by TradingView.
+An open-source, account-free native Android charting app (Kotlin + Jetpack Compose), built as an alternative inspired by TradingView.
 
 > **Source only:** No APKs or binaries are provided. Build it yourself for personal and educational use. This project is not affiliated with or endorsed by TradingView.
 
