@@ -2,6 +2,8 @@
 
 An open-source, account-free native Android charting app (Kotlin + Jetpack Compose), built as an alternative inspired by TradingView.
 
+<img width="5500" height="2850" alt="screens_png" src="https://github.com/user-attachments/assets/5de575d3-e2c3-4e62-af15-b739e9cb6d73" />
+
 > **Source only:** No APKs or binaries are provided. Build it yourself for personal and educational use. This project is not affiliated with or endorsed by TradingView.
 
 ## Features
